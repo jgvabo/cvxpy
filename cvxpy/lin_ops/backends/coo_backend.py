@@ -13,6 +13,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -93,13 +94,14 @@ class CooTensor:
 
     This is equivalent to TensorRepresentation but without the shape constraint.
     """
-    data: np.ndarray       # Values (nnz,)
-    row: np.ndarray        # Row indices within each slice (nnz,) range [0, m)
-    col: np.ndarray        # Column indices (nnz,) range [0, n)
+
+    data: np.ndarray  # Values (nnz,)
+    row: np.ndarray  # Row indices within each slice (nnz,) range [0, m)
+    col: np.ndarray  # Column indices (nnz,) range [0, n)
     param_idx: np.ndarray  # Parameter slice index (nnz,) range [0, param_size)
-    m: int                 # Number of rows per slice
-    n: int                 # Number of columns
-    param_size: int        # Number of parameter slices
+    m: int  # Number of rows per slice
+    n: int  # Number of columns
+    param_size: int  # Number of parameter slices
 
     @property
     def nnz(self) -> int:
@@ -113,10 +115,7 @@ class CooTensor:
     def to_stacked_sparse(self) -> sp.csr_array:
         """Convert to stacked sparse matrix (for compatibility)."""
         stacked_rows = self.param_idx * self.m + self.row
-        return sp.csr_array(
-            (self.data, (stacked_rows, self.col)),
-            shape=self.stacked_shape
-        )
+        return sp.csr_array((self.data, (stacked_rows, self.col)), shape=self.stacked_shape)
 
     # Sparse matrix compatibility methods
     def tocoo(self) -> sp.coo_array:
@@ -150,7 +149,7 @@ class CooTensor:
             param_idx=_empty_int(),
             m=m,
             n=n,
-            param_size=param_size
+            param_size=param_size,
         )
 
     @classmethod
@@ -169,7 +168,7 @@ class CooTensor:
             param_idx=param_idx,
             m=m,
             n=n,
-            param_size=param_size
+            param_size=param_size,
         )
 
     def select_rows(self, rows: np.ndarray) -> CooTensor:
@@ -216,8 +215,9 @@ class CooTensor:
 
         # Check for duplicates - avoid sorting if already sorted
         diffs = np.diff(rows)
-        has_duplicates = (np.any(diffs == 0) if np.all(diffs >= 0)
-                          else np.any(np.diff(np.sort(rows)) == 0))
+        has_duplicates = (
+            np.any(diffs == 0) if np.all(diffs >= 0) else np.any(np.diff(np.sort(rows)) == 0)
+        )
         # Fast path: no duplicate rows (used by transpose, simple indexing)
         if not has_duplicates:
             return self._select_rows_no_duplicates(rows, new_m)
@@ -266,7 +266,7 @@ class CooTensor:
             param_idx=self.param_idx[mask],
             m=new_m,
             n=self.n,
-            param_size=self.param_size
+            param_size=self.param_size,
         )
 
     def _select_rows_with_duplicates(self, rows: np.ndarray, new_m: int) -> CooTensor:
@@ -320,8 +320,8 @@ class CooTensor:
         # Find unique tensor rows and count how many times each appears in `rows`
         # This tells us how many output entries each tensor entry will generate
         unique_tensor_rows, inverse_idx = np.unique(self.row, return_inverse=True)
-        left = np.searchsorted(rows_sorted, unique_tensor_rows, side='left')
-        right = np.searchsorted(rows_sorted, unique_tensor_rows, side='right')
+        left = np.searchsorted(rows_sorted, unique_tensor_rows, side="left")
+        right = np.searchsorted(rows_sorted, unique_tensor_rows, side="right")
         counts = right - left  # Number of occurrences of each unique row in `rows`
 
         # Compute per-entry replication counts
@@ -351,7 +351,7 @@ class CooTensor:
             param_idx=out_param,
             m=new_m,
             n=self.n,
-            param_size=self.param_size
+            param_size=self.param_size,
         )
 
     def scale(self, factor: float) -> CooTensor:
@@ -363,7 +363,7 @@ class CooTensor:
             param_idx=self.param_idx,
             m=self.m,
             n=self.n,
-            param_size=self.param_size
+            param_size=self.param_size,
         )
 
     def negate(self) -> CooTensor:
@@ -386,7 +386,7 @@ class CooTensor:
             param_idx=self.param_idx,
             m=self.n,
             n=self.m,
-            param_size=self.param_size
+            param_size=self.param_size,
         )
 
     def __add__(self, other: CooTensor) -> CooTensor:
@@ -405,7 +405,7 @@ class CooTensor:
             param_idx=np.concatenate([self.param_idx, other.param_idx]),
             m=self.m,
             n=self.n,
-            param_size=self.param_size
+            param_size=self.param_size,
         )
 
 
@@ -443,7 +443,7 @@ def _kron_eye_r(tensor: CooTensor, reps: int) -> CooTensor:
         param_idx=new_param_idx,
         m=m * reps,
         n=k * reps,
-        param_size=tensor.param_size
+        param_size=tensor.param_size,
     )
 
 
@@ -481,7 +481,7 @@ def _kron_eye_l(tensor: CooTensor, reps: int) -> CooTensor:
         param_idx=new_param_idx,
         m=m * reps,
         n=k * reps,
-        param_size=tensor.param_size
+        param_size=tensor.param_size,
     )
 
 
@@ -587,7 +587,7 @@ def _kron_nd_structure_mul(tensor: CooTensor, batch_size: int, n: int) -> CooTen
     # Pre-compute all (b, r) combinations
     # b_flat iterates slowest: [0,0,...,0, 1,1,...,1, ...]
     # r_flat iterates fastest: [0,1,...,n-1, 0,1,...,n-1, ...]
-    b_vals, r_vals = np.meshgrid(np.arange(batch_size), np.arange(n), indexing='ij')
+    b_vals, r_vals = np.meshgrid(np.arange(batch_size), np.arange(n), indexing="ij")
     b_flat = b_vals.ravel()
     r_flat = r_vals.ravel()
 
@@ -613,7 +613,7 @@ def _kron_nd_structure_mul(tensor: CooTensor, batch_size: int, n: int) -> CooTen
         param_idx=new_param_idx,
         m=m * batch_size * n,
         n=k * batch_size * n,
-        param_size=tensor.param_size
+        param_size=tensor.param_size,
     )
 
 
@@ -751,7 +751,7 @@ def _build_interleaved_mul(
         param_idx=np.zeros(len(new_data), dtype=np.int64),
         m=B * m * n,
         n=B * k * n,
-        param_size=1
+        param_size=1,
     )
 
 
@@ -983,7 +983,7 @@ def _build_interleaved_rmul(
         param_idx=np.zeros(len(new_data), dtype=np.int64),
         m=B * m * n,
         n=B * m * k,
-        param_size=1
+        param_size=1,
     )
 
 
@@ -1029,8 +1029,7 @@ def coo_matmul(lhs: CooTensor, rhs: CooTensor) -> CooTensor:
 
         # Build gather indices for rhs
         idx_offsets = np.arange(total_nnz) - np.repeat(
-            np.concatenate([[0], np.cumsum(nnz_per_lhs)[:-1]]),
-            nnz_per_lhs
+            np.concatenate([[0], np.cumsum(nnz_per_lhs)[:-1]]), nnz_per_lhs
         )
         gather_idx = np.repeat(rhs_starts, nnz_per_lhs) + idx_offsets
 
@@ -1044,7 +1043,7 @@ def coo_matmul(lhs: CooTensor, rhs: CooTensor) -> CooTensor:
             param_idx=out_param,
             m=lhs.m,
             n=rhs.n,
-            param_size=lhs.param_size
+            param_size=lhs.param_size,
         )
 
     elif lhs.param_size == 1 and rhs.param_size > 1:
@@ -1074,8 +1073,7 @@ def coo_matmul(lhs: CooTensor, rhs: CooTensor) -> CooTensor:
 
         # Build gather indices for lhs
         idx_offsets = np.arange(total_nnz) - np.repeat(
-            np.concatenate([[0], np.cumsum(nnz_per_rhs)[:-1]]),
-            nnz_per_rhs
+            np.concatenate([[0], np.cumsum(nnz_per_rhs)[:-1]]), nnz_per_rhs
         )
         gather_idx = np.repeat(lhs_starts, nnz_per_rhs) + idx_offsets
 
@@ -1089,19 +1087,13 @@ def coo_matmul(lhs: CooTensor, rhs: CooTensor) -> CooTensor:
             param_idx=out_param,
             m=lhs.m,
             n=rhs.n,
-            param_size=rhs.param_size
+            param_size=rhs.param_size,
         )
 
     elif lhs.param_size == 1 and rhs.param_size == 1:
         # Both constant - standard sparse matmul
-        lhs_sparse = sp.csr_array(
-            (lhs.data, (lhs.row, lhs.col)),
-            shape=(lhs.m, lhs.n)
-        )
-        rhs_sparse = sp.csc_array(
-            (rhs.data, (rhs.row, rhs.col)),
-            shape=(rhs.m, rhs.n)
-        )
+        lhs_sparse = sp.csr_array((lhs.data, (lhs.row, lhs.col)), shape=(lhs.m, lhs.n))
+        rhs_sparse = sp.csc_array((rhs.data, (rhs.row, rhs.col)), shape=(rhs.m, rhs.n))
         result = (lhs_sparse @ rhs_sparse).tocoo()
 
         return CooTensor(
@@ -1111,7 +1103,7 @@ def coo_matmul(lhs: CooTensor, rhs: CooTensor) -> CooTensor:
             param_idx=np.zeros(len(result.data), dtype=np.int64),
             m=lhs.m,
             n=rhs.n,
-            param_size=1
+            param_size=1,
         )
 
     else:
@@ -1145,7 +1137,7 @@ def coo_mul_elem(lhs: CooTensor, rhs: CooTensor) -> CooTensor:
                 param_idx=lhs.param_idx,
                 m=lhs.m,
                 n=lhs.n,
-                param_size=lhs.param_size
+                param_size=lhs.param_size,
             )
 
         # Handle case where lhs is in column format (n=1) but rhs has multiple columns
@@ -1173,8 +1165,7 @@ def coo_mul_elem(lhs: CooTensor, rhs: CooTensor) -> CooTensor:
             # Build gather indices for rhs (same pattern as coo_matmul)
             rhs_starts = rhs_indptr[lhs_rows]
             idx_offsets = np.arange(total_nnz) - np.repeat(
-                np.concatenate([[0], np.cumsum(nnz_per_lhs)[:-1]]),
-                nnz_per_lhs
+                np.concatenate([[0], np.cumsum(nnz_per_lhs)[:-1]]), nnz_per_lhs
             )
             gather_idx = np.repeat(rhs_starts, nnz_per_lhs) + idx_offsets
 
@@ -1188,7 +1179,7 @@ def coo_mul_elem(lhs: CooTensor, rhs: CooTensor) -> CooTensor:
                 param_idx=out_param,
                 m=lhs.m,
                 n=rhs.n,
-                param_size=lhs.param_size
+                param_size=lhs.param_size,
             )
 
         # Handle case where lhs has multiple columns but rhs is column vector
@@ -1221,16 +1212,13 @@ def coo_mul_elem(lhs: CooTensor, rhs: CooTensor) -> CooTensor:
                 param_idx=out_param,
                 m=lhs.m,
                 n=lhs.n,
-                param_size=lhs.param_size
+                param_size=lhs.param_size,
             )
 
         # General case: rhs has same dimensions as lhs slices
         # Use sparse lookup to avoid allocating large dense arrays
         # Create a sparse CSR matrix from rhs for efficient lookup
-        rhs_sparse = sp.csr_array(
-            (rhs.data, (rhs.row, rhs.col)),
-            shape=(rhs.m, rhs.n)
-        )
+        rhs_sparse = sp.csr_array((rhs.data, (rhs.row, rhs.col)), shape=(rhs.m, rhs.n))
 
         # For each lhs entry, get the corresponding rhs value
         # Validate that lhs indices are within rhs bounds
@@ -1253,7 +1241,7 @@ def coo_mul_elem(lhs: CooTensor, rhs: CooTensor) -> CooTensor:
             param_idx=lhs.param_idx[mask],
             m=lhs.m,
             n=lhs.n,
-            param_size=lhs.param_size
+            param_size=lhs.param_size,
         )
 
     elif lhs.param_size == 1 and rhs.param_size > 1:
@@ -1270,9 +1258,9 @@ def coo_mul_elem(lhs: CooTensor, rhs: CooTensor) -> CooTensor:
             row=result.row.copy(),
             col=result.col.copy(),
             param_idx=np.zeros(len(result.data), dtype=np.int64),
-            m=lhs.m,
-            n=lhs.n,
-            param_size=1
+            m=result.shape[0],
+            n=result.shape[1],
+            param_size=1,
         )
 
     else:
@@ -1311,7 +1299,7 @@ def coo_reshape(tensor: CooTensor, new_m: int, new_n: int) -> CooTensor:
         param_idx=tensor.param_idx.copy(),
         m=new_m,
         n=new_n,
-        param_size=tensor.param_size
+        param_size=tensor.param_size,
     )
 
 
@@ -1415,9 +1403,7 @@ def reshape_parametric_constant(tensor: CooTensor, new_m: int, new_n: int) -> Co
 
         # Deduplicate: keep first occurrence of each param_idx
         # This handles broadcast operations that duplicate param entries
-        unique_param_idx, first_occurrence = np.unique(
-            tensor.param_idx, return_index=True
-        )
+        unique_param_idx, first_occurrence = np.unique(tensor.param_idx, return_index=True)
 
         return CooTensor(
             data=tensor.data[first_occurrence].copy(),
@@ -1426,7 +1412,7 @@ def reshape_parametric_constant(tensor: CooTensor, new_m: int, new_n: int) -> Co
             param_idx=unique_param_idx.astype(np.int64),
             m=new_m,
             n=new_n,
-            param_size=tensor.param_size
+            param_size=tensor.param_size,
         )
     else:
         # Non-parametric: use standard linear index reshaping
@@ -1453,7 +1439,7 @@ class CooTensorView(DictTensorView):
                 for param_id, compact in param_dict.items():
                     return compact.m
         else:
-            raise ValueError('Tensor cannot be None')
+            raise ValueError("Tensor cannot be None")
 
     def get_tensor_representation(self, row_offset: int, total_rows: int) -> TensorRepresentation:
         """
@@ -1467,13 +1453,15 @@ class CooTensorView(DictTensorView):
 
         for variable_id, variable_tensor in self.tensor.items():
             for parameter_id, compact in variable_tensor.items():
-                tensor_representations.append(TensorRepresentation(
-                    compact.data,
-                    compact.row + row_offset,
-                    compact.col + self.id_to_col[variable_id],
-                    compact.param_idx + self.param_to_col[parameter_id],
-                    shape=shape
-                ))
+                tensor_representations.append(
+                    TensorRepresentation(
+                        compact.data,
+                        compact.row + row_offset,
+                        compact.col + self.id_to_col[variable_id],
+                        compact.param_idx + self.param_to_col[parameter_id],
+                        shape=shape,
+                    )
+                )
 
         return TensorRepresentation.combine(tensor_representations)
 
@@ -1483,6 +1471,7 @@ class CooTensorView(DictTensorView):
 
         O(nnz) operation - just filter entries by row membership.
         """
+
         def func(compact, p):
             return compact.select_rows(rows)
 
@@ -1494,22 +1483,29 @@ class CooTensorView(DictTensorView):
 
         func signature: func(compact: CooTensor, p: int) -> CooTensor
         """
-        self.tensor = {var_id: {k: func(v, self.param_to_size[k])
-                                for k, v in parameter_repr.items()}
-                       for var_id, parameter_repr in self.tensor.items()}
+        self.tensor = {
+            var_id: {k: func(v, self.param_to_size[k]) for k, v in parameter_repr.items()}
+            for var_id, parameter_repr in self.tensor.items()
+        }
 
-    def create_new_tensor_view(self, variable_ids: set[int], tensor: Any,
-                               is_parameter_free: bool) -> 'CooTensorView':
+    def create_new_tensor_view(
+        self, variable_ids: set[int], tensor: Any, is_parameter_free: bool
+    ) -> "CooTensorView":
         """Create new CooTensorView with same shape information."""
         return CooTensorView(
-            variable_ids, tensor, is_parameter_free,
-            self.param_size_plus_one, self.id_to_col,
-            self.param_to_size, self.param_to_col, self.var_length
+            variable_ids,
+            tensor,
+            is_parameter_free,
+            self.param_size_plus_one,
+            self.id_to_col,
+            self.param_to_size,
+            self.param_to_col,
+            self.var_length,
         )
 
-    def apply_to_parameters(self, func: Callable,
-                            parameter_representation: dict[int, CooTensor]) \
-            -> dict[int, CooTensor]:
+    def apply_to_parameters(
+        self, func: Callable, parameter_representation: dict[int, CooTensor]
+    ) -> dict[int, CooTensor]:
         """Apply 'func' to each parameter slice."""
         return {k: func(v, self.param_to_size[k]) for k, v in parameter_representation.items()}
 
@@ -1535,8 +1531,11 @@ class CooCanonBackend(PythonCanonBackend):
     def get_empty_view(self) -> CooTensorView:
         """Return an empty CooTensorView."""
         return CooTensorView.get_empty_view(
-            self.param_size_plus_one, self.id_to_col,
-            self.param_to_size, self.param_to_col, self.var_length
+            self.param_size_plus_one,
+            self.id_to_col,
+            self.param_to_size,
+            self.param_to_col,
+            self.var_length,
         )
 
     def get_variable_tensor(self, shape: tuple, var_id: int) -> dict:
@@ -1553,7 +1552,7 @@ class CooCanonBackend(PythonCanonBackend):
             param_idx=np.zeros(size, dtype=np.int64),
             m=size,
             n=size,
-            param_size=1
+            param_size=1,
         )
         return {var_id: {Constant.ID.value: compact}}
 
@@ -1571,7 +1570,7 @@ class CooCanonBackend(PythonCanonBackend):
             nz_idx = coo.col * coo.shape[0] + coo.row
             nz_data = coo.data.copy()
         else:
-            flat = np.asarray(data).flatten(order='F')
+            flat = np.asarray(data).flatten(order="F")
             size = len(flat)
             # Find non-zero entries
             nz_mask = flat != 0
@@ -1585,7 +1584,7 @@ class CooCanonBackend(PythonCanonBackend):
             param_idx=np.zeros(len(nz_idx), dtype=np.int64),
             m=size,
             n=1,
-            param_size=1
+            param_size=1,
         )
         return {Constant.ID.value: {Constant.ID.value: compact}}
 
@@ -1608,7 +1607,7 @@ class CooCanonBackend(PythonCanonBackend):
             param_idx=np.arange(param_size, dtype=np.int64),
             m=size,
             n=1,
-            param_size=param_size
+            param_size=param_size,
         )
         return {Constant.ID.value: {parameter_id: compact}}
 
@@ -1640,8 +1639,9 @@ class CooCanonBackend(PythonCanonBackend):
                     param_idx=compact.param_idx.copy(),
                     m=1,
                     n=compact.n,
-                    param_size=compact.param_size
+                    param_size=compact.param_size,
                 )
+
             view.accumulate_over_variables(func, is_param_free_function=True)
         else:
             # Sum along specific axis
@@ -1659,8 +1659,9 @@ class CooCanonBackend(PythonCanonBackend):
                     param_idx=compact.param_idx.copy(),
                     m=new_m,
                     n=compact.n,
-                    param_size=compact.param_size
+                    param_size=compact.param_size,
                 )
+
             view.accumulate_over_variables(func, is_param_free_function=True)
 
         return view
@@ -1675,8 +1676,8 @@ class CooCanonBackend(PythonCanonBackend):
         out_axes = np.isin(range(len(shape)), axis, invert=True)
         out_idx = np.indices(shape)[out_axes]
         out_dims = np.array(shape)[out_axes]
-        row_idx = np.ravel_multi_index(out_idx, dims=out_dims, order='F')
-        return row_idx.flatten(order='F')
+        row_idx = np.ravel_multi_index(out_idx, dims=out_dims, order="F")
+        return row_idx.flatten(order="F")
 
     def reshape(self, lin_op, view: CooTensorView) -> CooTensorView:
         """Reshape tensor (column-major/Fortran order).
@@ -1747,8 +1748,9 @@ class CooCanonBackend(PythonCanonBackend):
         const_shape = lin_op.data.shape
         # Raw data access is intentional: batch-varying constants are never parametric.
         # lin_op.data is a LinOp of type "*_const", so lin_op.data.data gets the numpy array.
-        assert lin_op.data.type in {"dense_const", "sparse_const", "scalar_const"}, \
+        assert lin_op.data.type in {"dense_const", "sparse_const", "scalar_const"}, (
             "Batch-varying constants must be non-parametric"
+        )
         stacked_compact = _build_interleaved_mul(lin_op.data.data, const_shape, var_shape)
 
         def constant_mul(compact, p):
@@ -1845,7 +1847,7 @@ class CooCanonBackend(PythonCanonBackend):
         const_shape = const.shape
 
         # Get constant data - check for direct param case first
-        if hasattr(const, 'type') and const.type == 'param':
+        if hasattr(const, "type") and const.type == "param":
             # Direct parameter: construct CooTensor for parameter matrix
             # Parameters are stored in column-major (Fortran) order:
             # param_idx=0 -> A[0,0], param_idx=1 -> A[1,0], ..., param_idx=m -> A[0,1]
@@ -1853,13 +1855,17 @@ class CooCanonBackend(PythonCanonBackend):
             param_size = self.param_to_size[param_id]
             size = int(np.prod(const.shape))
             m, k = const.shape if len(const.shape) == 2 else (1, size)
-            lhs_data = {param_id: CooTensor(
-                data=np.ones(param_size, dtype=np.float64),
-                row=np.tile(np.arange(m), k),
-                col=np.repeat(np.arange(k), m),
-                param_idx=np.arange(param_size, dtype=np.int64),
-                m=m, n=k, param_size=param_size
-            )}
+            lhs_data = {
+                param_id: CooTensor(
+                    data=np.ones(param_size, dtype=np.float64),
+                    row=np.tile(np.arange(m), k),
+                    col=np.repeat(np.arange(k), m),
+                    param_idx=np.arange(param_size, dtype=np.int64),
+                    m=m,
+                    n=k,
+                    param_size=param_size,
+                )
+            }
             is_param_free = False
         else:
             # Compute 2D target shape (last 2 dims for ND, row vector for 1D)
@@ -1878,11 +1884,11 @@ class CooCanonBackend(PythonCanonBackend):
 
     def get_constant_data_from_const(self, lin_op):
         """Extract constant data from a LinOp."""
-        if lin_op.type == 'scalar_const':
+        if lin_op.type == "scalar_const":
             return np.array([[lin_op.data]])
-        elif lin_op.type == 'dense_const':
+        elif lin_op.type == "dense_const":
             return lin_op.data
-        elif lin_op.type == 'sparse_const':
+        elif lin_op.type == "sparse_const":
             return lin_op.data
         else:
             raise ValueError(f"Unknown const type: {lin_op.type}")
@@ -1913,7 +1919,7 @@ class CooCanonBackend(PythonCanonBackend):
             param_idx=rhs_compact.param_idx,
             m=rhs_compact.m,
             n=rhs_compact.n,
-            param_size=rhs_compact.param_size
+            param_size=rhs_compact.param_size,
         )
 
         def div_func(compact, p):
@@ -2006,7 +2012,7 @@ class CooCanonBackend(PythonCanonBackend):
         broadcast_shape = lin_op.shape
         original_shape = lin_op.args[0].shape
         # Create indices for original shape elements
-        rows = np.arange(np.prod(original_shape, dtype=int)).reshape(original_shape, order='F')
+        rows = np.arange(np.prod(original_shape, dtype=int)).reshape(original_shape, order="F")
         # Broadcast creates duplicates: same original index appears multiple times
         rows = np.broadcast_to(rows, broadcast_shape).flatten(order="F")
         # select_rows handles the duplication via _select_rows_with_duplicates
@@ -2038,7 +2044,7 @@ class CooCanonBackend(PythonCanonBackend):
                 param_idx=compact.param_idx.copy(),
                 m=total_rows,
                 n=compact.n,
-                param_size=compact.param_size
+                param_size=compact.param_size,
             )
 
         view.apply_all(func)
@@ -2081,7 +2087,7 @@ class CooCanonBackend(PythonCanonBackend):
             param_idx=param_idx.astype(np.int64),
             m=m,
             n=n,
-            param_size=p
+            param_size=p,
         )
 
     # vstack, hstack, concatenate: use base class implementations
@@ -2134,8 +2140,9 @@ class CooCanonBackend(PythonCanonBackend):
             Four different 5x2 matrices, one per batch element.
         """
         const_shape = lin_op.data.shape
-        assert lin_op.data.type in {"dense_const", "sparse_const", "scalar_const"}, \
+        assert lin_op.data.type in {"dense_const", "sparse_const", "scalar_const"}, (
             "Batch-varying constants must be non-parametric"
+        )
         stacked_compact = _build_interleaved_rmul(lin_op.data.data, const_shape, var_shape)
 
         def constant_rmul(compact, p):
@@ -2233,7 +2240,7 @@ class CooCanonBackend(PythonCanonBackend):
         const_shape = const.shape
 
         # Get constant data - check for direct param case first
-        if hasattr(const, 'type') and const.type == 'param':
+        if hasattr(const, "type") and const.type == "param":
             # Direct parameter: construct CooTensor for parameter matrix
             # Parameters are stored in column-major (Fortran) order:
             # param_idx=0 -> C[0,0], param_idx=1 -> C[1,0], ..., param_idx=k -> C[0,1]
@@ -2241,13 +2248,17 @@ class CooCanonBackend(PythonCanonBackend):
             param_size = self.param_to_size[param_id]
             size = int(np.prod(const.shape))
             k, n = const.shape if len(const.shape) == 2 else (size, 1)
-            rhs_data = {param_id: CooTensor(
-                data=np.ones(param_size, dtype=np.float64),
-                row=np.tile(np.arange(k), n),
-                col=np.repeat(np.arange(n), k),
-                param_idx=np.arange(param_size, dtype=np.int64),
-                m=k, n=n, param_size=param_size
-            )}
+            rhs_data = {
+                param_id: CooTensor(
+                    data=np.ones(param_size, dtype=np.float64),
+                    row=np.tile(np.arange(k), n),
+                    col=np.repeat(np.arange(n), k),
+                    param_idx=np.arange(param_size, dtype=np.int64),
+                    m=k,
+                    n=n,
+                    param_size=param_size,
+                )
+            }
             is_param_free = False
         else:
             # Compute 2D target shape (last 2 dims for ND, column vector for 1D)
@@ -2283,12 +2294,13 @@ class CooCanonBackend(PythonCanonBackend):
                 # Use reshape_parametric_constant for proper param_idx handling
                 result[k] = reshape_parametric_constant(v, new_m, new_n)
             else:
-                result[k] = v.reshape(lin_op_shape, order='F') if hasattr(v, 'reshape') else v
+                result[k] = v.reshape(lin_op_shape, order="F") if hasattr(v, "reshape") else v
         return result
 
     @staticmethod
     def get_stack_func(total_rows: int, offset: int) -> Callable:
         """Returns a function to extend and shift a CooTensor."""
+
         def stack_func(compact, p):
             return CooTensor(
                 data=compact.data.copy(),
@@ -2297,8 +2309,9 @@ class CooCanonBackend(PythonCanonBackend):
                 param_idx=compact.param_idx.copy(),
                 m=total_rows,
                 n=compact.n,
-                param_size=compact.param_size
+                param_size=compact.param_size,
             )
+
         return stack_func
 
     def conv(self, lin_op, view: CooTensorView) -> CooTensorView:
@@ -2341,10 +2354,8 @@ class CooCanonBackend(PythonCanonBackend):
 
         # Build Toeplitz-like convolution matrix
         nonzeros = lhs_sparse.nnz
-        row_idx = (np.tile(lhs_sparse.row, cols) +
-                   np.repeat(np.arange(cols), nonzeros)).astype(int)
-        col_idx = (np.tile(lhs_sparse.col, cols) +
-                   np.repeat(np.arange(cols), nonzeros)).astype(int)
+        row_idx = (np.tile(lhs_sparse.row, cols) + np.repeat(np.arange(cols), nonzeros)).astype(int)
+        col_idx = (np.tile(lhs_sparse.col, cols) + np.repeat(np.arange(cols), nonzeros)).astype(int)
         data = np.tile(lhs_sparse.data, cols)
 
         conv_matrix = sp.csr_array((data, (row_idx, col_idx)), shape=(rows, cols))
@@ -2367,9 +2378,7 @@ class CooCanonBackend(PythonCanonBackend):
         Reorders rows to match CVXPY's column-major ordering.
         Note: kron currently doesn't support parameters.
         """
-        const_data, is_param_free = self.get_constant_data(
-            lin_op.data, view, target_shape=None
-        )
+        const_data, is_param_free = self.get_constant_data(lin_op.data, view, target_shape=None)
         assert is_param_free, "kron doesn't support parametrized operands"
 
         # Convert constant to sparse
@@ -2422,8 +2431,10 @@ class CooCanonBackend(PythonCanonBackend):
         # In F-order layout of (*batch_flat, n, n), diagonal entry (b, i, i)
         # is at position b + batch_size * i * (n + 1).
         # Order: all batch elements for i=0, then all for i=1, etc.
-        diag_indices = (np.tile(np.arange(batch_size), n)
-                        + np.repeat(np.arange(n) * (n + 1), batch_size) * batch_size)
+        diag_indices = (
+            np.tile(np.arange(batch_size), n)
+            + np.repeat(np.arange(n) * (n + 1), batch_size) * batch_size
+        )
         view.select_rows(diag_indices.astype(int))
 
         # Now we have batch_size * n rows. Remap to batch_size output rows
@@ -2439,7 +2450,8 @@ class CooCanonBackend(PythonCanonBackend):
                 param_idx=compact.param_idx.copy(),
                 m=batch_size,
                 n=compact.n,
-                param_size=compact.param_size
+                param_size=compact.param_size,
             )
+
         view.apply_all(func)
         return view

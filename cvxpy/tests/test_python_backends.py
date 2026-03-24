@@ -24,6 +24,7 @@ from cvxpy.lin_ops.backends.coo_backend import (
     _kron_eye_r,
     _kron_nd_structure_mul,
     _kron_nd_structure_rmul,
+    coo_mul_elem,
 )
 from cvxpy.lin_ops.backends.scipy_backend import (
     _apply_nd_kron_structure_mul,
@@ -82,10 +83,10 @@ def test_build_matrix_order(backend_name):
     lin_op = linOpHelper(shape=(2,), type="variable", data=1, args=[])
 
     # Test F order (column-major)
-    f_result = backend.build_matrix([lin_op], order='F')
+    f_result = backend.build_matrix([lin_op], order="F")
 
     # Test C order (row-major)
-    c_result = backend.build_matrix([lin_op], order='C')
+    c_result = backend.build_matrix([lin_op], order="C")
 
     # Both results should have shape (total_rows * (var_length + 1), param_size_plus_one)
     # total_rows = 2, var_length + 1 = 3, param_size_plus_one = 1
@@ -107,16 +108,16 @@ def test_build_matrix_order(backend_name):
     c_dense = c_result.toarray().flatten()
 
     # F order: entries at indices 0 and 3
-    expected_f = np.array([1., 0., 0., 1., 0., 0.])
+    expected_f = np.array([1.0, 0.0, 0.0, 1.0, 0.0, 0.0])
     np.testing.assert_array_equal(f_dense, expected_f)
 
     # C order: entries at indices 0 and 4
-    expected_c = np.array([1., 0., 0., 0., 1., 0.])
+    expected_c = np.array([1.0, 0.0, 0.0, 0.0, 1.0, 0.0])
     np.testing.assert_array_equal(c_dense, expected_c)
 
     # Test invalid order
     with pytest.raises(ValueError, match="order must be 'F' or 'C'"):
-        backend.build_matrix([lin_op], order='INVALID')
+        backend.build_matrix([lin_op], order="INVALID")
 
 
 class TestBackendInstance:
@@ -571,7 +572,7 @@ class TestBackends:
         view_A = sp.coo_matrix((view_A.data, (view_A.row, view_A.col)), shape=(2, 2)).toarray()
         assert np.all(view_A == np.eye(2))
 
-        sum_entries_lin_op = linOpHelper(shape = (2,), data = [None, True], args=[variable_lin_op])
+        sum_entries_lin_op = linOpHelper(shape=(2,), data=[None, True], args=[variable_lin_op])
         out_view = backend.sum_entries(sum_entries_lin_op, view)
         A = out_view.get_tensor_representation(0, 1)
 
@@ -633,11 +634,11 @@ class TestBackends:
         [[1  0  0],
          [0  1  0],
          [0  0  1]]
-        
+
         broadcast_to(x, (2, 3)) means we repeat every variable twice along the row axis.
 
         Thus we expect the following A matrix:
-        
+
          x1 x2 x3
         [[1  0  0],
          [1  0  0],
@@ -654,18 +655,13 @@ class TestBackends:
         view_A = sp.coo_matrix((view_A.data, (view_A.row, view_A.col)), shape=(3, 3)).toarray()
         assert np.all(view_A == np.eye(3))
 
-        broadcast_lin_op = linOpHelper((2,3), data=(2,3), args=[variable_lin_op])
+        broadcast_lin_op = linOpHelper((2, 3), data=(2, 3), args=[variable_lin_op])
         out_view = backend.broadcast_to(broadcast_lin_op, view)
         A = out_view.get_tensor_representation(0, 3)
 
         # cast to numpy
         A = sp.coo_matrix((A.data, (A.row, A.col)), shape=(6, 3)).toarray()
-        expected = np.array([[1, 0, 0],
-                             [1, 0, 0],
-                             [0, 1, 0],
-                             [0, 1, 0],
-                             [0, 0, 1],
-                             [0, 0, 1]])
+        expected = np.array([[1, 0, 0], [1, 0, 0], [0, 1, 0], [0, 1, 0], [0, 0, 1], [0, 0, 1]])
         assert np.all(A == expected)
 
         # Note: view is edited in-place:
@@ -681,11 +677,11 @@ class TestBackends:
          x1 x2
         [[1  0],
          [0  1]]
-        
+
         broadcast_to(x, (2, 3)) means we tile the variables three times along the rows
 
         Thus we expect the following A matrix:
-        
+
          x1 x2
         [[1  0],
          [0  1],
@@ -694,7 +690,7 @@ class TestBackends:
          [1  0],
          [0  1]]
         """
-        variable_lin_op = linOpHelper((2,1), type="variable", data=1)
+        variable_lin_op = linOpHelper((2, 1), type="variable", data=1)
         view = backend.process_constraint(variable_lin_op, backend.get_empty_view())
 
         # cast to numpy
@@ -702,18 +698,13 @@ class TestBackends:
         view_A = sp.coo_matrix((view_A.data, (view_A.row, view_A.col)), shape=(2, 2)).toarray()
         assert np.all(view_A == np.eye(2))
 
-        broadcast_lin_op = linOpHelper((2,3), data=(2,3), args=[variable_lin_op])
+        broadcast_lin_op = linOpHelper((2, 3), data=(2, 3), args=[variable_lin_op])
         out_view = backend.broadcast_to(broadcast_lin_op, view)
         A = out_view.get_tensor_representation(0, 3)
 
         # cast to numpy
         A = sp.coo_matrix((A.data, (A.row, A.col)), shape=(6, 2)).toarray()
-        expected = np.array([[1, 0],
-                             [0, 1],
-                             [1, 0],
-                             [0, 1],
-                             [1, 0],
-                             [0, 1]])
+        expected = np.array([[1, 0], [0, 1], [1, 0], [0, 1], [1, 0], [0, 1]])
         assert np.all(A == expected)
 
         # Note: view is edited in-place:
@@ -822,7 +813,7 @@ class TestBackends:
         lin_op_x = linOpHelper((1, 2), type="variable", data=1)
         lin_op_y = linOpHelper((1, 2), type="variable", data=2)
 
-        concatenate_lin_op = linOpHelper(args=[lin_op_x, lin_op_y], data = [1])
+        concatenate_lin_op = linOpHelper(args=[lin_op_x, lin_op_y], data=[1])
         backend.id_to_col = {1: 0, 2: 2}
         out_view = backend.concatenate(concatenate_lin_op, backend.get_empty_view())
         A = out_view.get_tensor_representation(0, 4)
@@ -833,7 +824,7 @@ class TestBackends:
         assert np.all(A == expected)
 
         # Axis = 0
-        concatenate_lin_op = linOpHelper(args=[lin_op_x, lin_op_y], data = [0])
+        concatenate_lin_op = linOpHelper(args=[lin_op_x, lin_op_y], data=[0])
         out_view = backend.concatenate(concatenate_lin_op, backend.get_empty_view())
         A = out_view.get_tensor_representation(0, 4)
 
@@ -842,17 +833,19 @@ class TestBackends:
         expected = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, 1, 0, 0], [0, 0, 0, 1]])
         assert np.all(A == expected)
 
-
-    @pytest.mark.parametrize("axis, variable_indices", [
-        # Axis 0
-        (0, [0, 1, 8, 9, 2, 3, 10, 11, 4, 5, 12, 13, 6, 7, 14, 15]),
-        # Axis 1
-        (1, [0, 1, 2, 3, 8, 9, 10, 11, 4, 5, 6, 7, 12, 13, 14, 15]),
-        # Axis 2
-        (2, list(range(16))),
-        # Axis None
-        (None, list(range(16))),
-    ])
+    @pytest.mark.parametrize(
+        "axis, variable_indices",
+        [
+            # Axis 0
+            (0, [0, 1, 8, 9, 2, 3, 10, 11, 4, 5, 12, 13, 6, 7, 14, 15]),
+            # Axis 1
+            (1, [0, 1, 2, 3, 8, 9, 10, 11, 4, 5, 6, 7, 12, 13, 14, 15]),
+            # Axis 2
+            (2, list(range(16))),
+            # Axis None
+            (None, list(range(16))),
+        ],
+    )
     def test_concatenate_nd(self, backend, axis, variable_indices):
         """
         Test the concatenate operation with variables of shape (2, 2, 2)
@@ -915,6 +908,7 @@ class TestBackends:
         so the resulting array is [x000, x001, x010, x011, x100, x101, x110, x111,
                                 y000, y001, y010, y011, y100, y101, y110, y111]
         """
+
         def get_expected_matrix(variable_indices):
             A = np.zeros((16, 16), dtype=int)
             positions = np.arange(16)
@@ -930,7 +924,7 @@ class TestBackends:
         lin_op_y = linOpHelper((2, 2, 2), type="variable", data=2)
 
         # Perform concatenation along the specified axis
-        concatenate_lin_op = linOpHelper(args=[lin_op_x, lin_op_y], data = [axis])
+        concatenate_lin_op = linOpHelper(args=[lin_op_x, lin_op_y], data=[axis])
         out_view = backend.concatenate(concatenate_lin_op, backend.get_empty_view())
         A = out_view.get_tensor_representation(0, 16)
         # Convert to numpy array
@@ -2129,8 +2123,9 @@ class TestParametrizedBackends:
 
         # Row indices must be within bounds
         assert len(tr.row) > 0, "Should have non-zero entries"
-        assert tr.row.max() < total_rows, \
+        assert tr.row.max() < total_rows, (
             f"Row index {tr.row.max()} exceeds total_rows {total_rows}"
+        )
 
 
 class TestND_Backends:
@@ -2218,27 +2213,44 @@ class TestND_Backends:
 
         # cast to numpy
         A = sp.coo_matrix((A.data, (A.row, A.col)), shape=(4, 8)).toarray()
-        expected = np.array([[1, 0, 0, 0, 1, 0, 0, 0],
-                             [0, 1, 0, 0, 0, 1, 0, 0],
-                             [0, 0, 1, 0, 0, 0, 1, 0],
-                             [0, 0, 0, 1, 0, 0, 0, 1]])
+        expected = np.array(
+            [
+                [1, 0, 0, 0, 1, 0, 0, 0],
+                [0, 1, 0, 0, 0, 1, 0, 0],
+                [0, 0, 1, 0, 0, 0, 1, 0],
+                [0, 0, 0, 1, 0, 0, 0, 1],
+            ]
+        )
         assert np.all(A == expected)
 
         # Note: view is edited in-place:
         assert out_view.get_tensor_representation(0, 4) == view.get_tensor_representation(0, 4)
 
-    @pytest.mark.parametrize("axis, expected", [
-        # Negative axis: -1 is equivalent to axis=2 for a 3D array
-        (-1, [[1, 0, 0, 0, 1, 0, 0, 0],
-              [0, 1, 0, 0, 0, 1, 0, 0],
-              [0, 0, 1, 0, 0, 0, 1, 0],
-              [0, 0, 0, 1, 0, 0, 0, 1]]),
-        # -2 is equivalent to axis=1
-        (-2, [[1, 0, 1, 0, 0, 0, 0, 0],
-              [0, 1, 0, 1, 0, 0, 0, 0],
-              [0, 0, 0, 0, 1, 0, 1, 0],
-              [0, 0, 0, 0, 0, 1, 0, 1]]),
-    ])
+    @pytest.mark.parametrize(
+        "axis, expected",
+        [
+            # Negative axis: -1 is equivalent to axis=2 for a 3D array
+            (
+                -1,
+                [
+                    [1, 0, 0, 0, 1, 0, 0, 0],
+                    [0, 1, 0, 0, 0, 1, 0, 0],
+                    [0, 0, 1, 0, 0, 0, 1, 0],
+                    [0, 0, 0, 1, 0, 0, 0, 1],
+                ],
+            ),
+            # -2 is equivalent to axis=1
+            (
+                -2,
+                [
+                    [1, 0, 1, 0, 0, 0, 0, 0],
+                    [0, 1, 0, 1, 0, 0, 0, 0],
+                    [0, 0, 0, 0, 1, 0, 1, 0],
+                    [0, 0, 0, 0, 0, 1, 0, 1],
+                ],
+            ),
+        ],
+    )
     def test_nd_sum_entries_negative_axis(self, backend, axis, expected):
         """Negative axis values should be normalized to their positive equivalents."""
         variable_lin_op = linOpHelper((2, 2, 2), type="variable", data=1)
@@ -2251,19 +2263,16 @@ class TestND_Backends:
         A = sp.coo_matrix((A.data, (A.row, A.col)), shape=(4, 8)).toarray()
         assert np.all(A == np.array(expected))
 
-    @pytest.mark.parametrize("axes, expected", [((0,1),
-                                                [[1, 1, 1, 1, 0, 0, 0, 0],
-                                                [0, 0, 0, 0, 1, 1, 1, 1]]),
-                                                ((0,2),
-                                                [[1, 1, 0, 0, 1, 1, 0, 0],
-                                                [0, 0, 1, 1, 0, 0, 1, 1]]),
-                                                ((2,1),
-                                                [[1, 0, 1, 0, 1, 0, 1, 0],
-                                                [0, 1, 0, 1, 0, 1, 0, 1]]),
-                                                # Negative axes: (-1,-2) equivalent to (2,1)
-                                                ((-1,-2),
-                                                [[1, 0, 1, 0, 1, 0, 1, 0],
-                                                [0, 1, 0, 1, 0, 1, 0, 1]])])
+    @pytest.mark.parametrize(
+        "axes, expected",
+        [
+            ((0, 1), [[1, 1, 1, 1, 0, 0, 0, 0], [0, 0, 0, 0, 1, 1, 1, 1]]),
+            ((0, 2), [[1, 1, 0, 0, 1, 1, 0, 0], [0, 0, 1, 1, 0, 0, 1, 1]]),
+            ((2, 1), [[1, 0, 1, 0, 1, 0, 1, 0], [0, 1, 0, 1, 0, 1, 0, 1]]),
+            # Negative axes: (-1,-2) equivalent to (2,1)
+            ((-1, -2), [[1, 0, 1, 0, 1, 0, 1, 0], [0, 1, 0, 1, 0, 1, 0, 1]]),
+        ],
+    )
     def test_nd_sum_entries_multiple_axes(self, backend, axes, expected):
         """
         define x = Variable((2,2,2)) with
@@ -2364,17 +2373,22 @@ class TestND_Backends:
         view_A = sp.coo_matrix((view_A.data, (view_A.row, view_A.col)), shape=(8, 8)).toarray()
         assert np.all(view_A == np.eye(8))
 
-        index_2d_lin_op = linOpHelper(data=[slice(0, 2, 1), slice(0, 1, 1), slice(0, 2, 1)],
-                                      args=[variable_lin_op])
+        index_2d_lin_op = linOpHelper(
+            data=[slice(0, 2, 1), slice(0, 1, 1), slice(0, 2, 1)], args=[variable_lin_op]
+        )
         out_view = backend.index(index_2d_lin_op, view)
         A = out_view.get_tensor_representation(0, 4)
 
         # cast to numpy
         A = sp.coo_matrix((A.data, (A.row, A.col)), shape=(4, 8)).toarray()
-        expected = np.array([[1, 0, 0, 0, 0, 0, 0, 0],
-                             [0, 1, 0, 0, 0, 0, 0, 0],
-                             [0, 0, 0, 0, 1, 0, 0, 0],
-                             [0, 0, 0, 0, 0, 1, 0, 0]])
+        expected = np.array(
+            [
+                [1, 0, 0, 0, 0, 0, 0, 0],
+                [0, 1, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 1, 0, 0, 0],
+                [0, 0, 0, 0, 0, 1, 0, 0],
+            ]
+        )
         assert np.all(A == expected)
 
         index_1d_lin_op = linOpHelper(data=[slice(1, 2, 1)], args=[variable_lin_op])
@@ -2401,11 +2415,11 @@ class TestND_Backends:
          [0   1   0   0],
          [0   0   1   0],
          [0   0   0   1]]
-        
+
         broadcast_to(x, (2, 3, 2)) means we repeat columns of x three times each subsequently.
 
         Thus we expect the following A matrix:
-        
+
         x11 x21 x12 x22
         [[1   0   0   0],
          [0   1   0   0],
@@ -2421,7 +2435,7 @@ class TestND_Backends:
          [0   0   1   0],
          [0   0   0   1]]
         """
-        variable_lin_op = linOpHelper((2,1,2), type="variable", data=1)
+        variable_lin_op = linOpHelper((2, 1, 2), type="variable", data=1)
         view = backend.process_constraint(variable_lin_op, backend.get_empty_view())
 
         # cast to numpy
@@ -2429,24 +2443,28 @@ class TestND_Backends:
         view_A = sp.coo_matrix((view_A.data, (view_A.row, view_A.col)), shape=(4, 4)).toarray()
         assert np.all(view_A == np.eye(4))
 
-        broadcast_lin_op = linOpHelper((2,3,2), data=(2,3,2), args=[variable_lin_op])
+        broadcast_lin_op = linOpHelper((2, 3, 2), data=(2, 3, 2), args=[variable_lin_op])
         out_view = backend.broadcast_to(broadcast_lin_op, view)
         A = out_view.get_tensor_representation(0, 12)
 
         # cast to numpy
         A = sp.coo_matrix((A.data, (A.row, A.col)), shape=(12, 4)).toarray()
-        expected = np.array([[1, 0, 0, 0],
-                             [0, 1, 0, 0],
-                             [1, 0, 0, 0],
-                             [0, 1, 0, 0],
-                             [1, 0, 0, 0],
-                             [0, 1, 0, 0],
-                             [0, 0, 1, 0],
-                             [0, 0, 0, 1],
-                             [0, 0, 1, 0],
-                             [0, 0, 0, 1],
-                             [0, 0, 1, 0],
-                             [0, 0, 0, 1]])
+        expected = np.array(
+            [
+                [1, 0, 0, 0],
+                [0, 1, 0, 0],
+                [1, 0, 0, 0],
+                [0, 1, 0, 0],
+                [1, 0, 0, 0],
+                [0, 1, 0, 0],
+                [0, 0, 1, 0],
+                [0, 0, 0, 1],
+                [0, 0, 1, 0],
+                [0, 0, 0, 1],
+                [0, 0, 1, 0],
+                [0, 0, 0, 1],
+            ]
+        )
         assert np.all(A == expected)
 
         # Note: view is edited in-place:
@@ -2514,16 +2532,18 @@ class TestND_Backends:
         # Expected: I_2 ⊗ C ⊗ I_2
         # C ⊗ I_2 = [[1,0,2,0], [0,1,0,2], [3,0,4,0], [0,3,0,4]]
         # I_2 ⊗ (C ⊗ I_2) = block_diag(C ⊗ I_2, C ⊗ I_2)
-        expected = np.array([
-            [1, 0, 2, 0, 0, 0, 0, 0],
-            [0, 1, 0, 2, 0, 0, 0, 0],
-            [3, 0, 4, 0, 0, 0, 0, 0],
-            [0, 3, 0, 4, 0, 0, 0, 0],
-            [0, 0, 0, 0, 1, 0, 2, 0],
-            [0, 0, 0, 0, 0, 1, 0, 2],
-            [0, 0, 0, 0, 3, 0, 4, 0],
-            [0, 0, 0, 0, 0, 3, 0, 4],
-        ])
+        expected = np.array(
+            [
+                [1, 0, 2, 0, 0, 0, 0, 0],
+                [0, 1, 0, 2, 0, 0, 0, 0],
+                [3, 0, 4, 0, 0, 0, 0, 0],
+                [0, 3, 0, 4, 0, 0, 0, 0],
+                [0, 0, 0, 0, 1, 0, 2, 0],
+                [0, 0, 0, 0, 0, 1, 0, 2],
+                [0, 0, 0, 0, 3, 0, 4, 0],
+                [0, 0, 0, 0, 0, 3, 0, 4],
+            ]
+        )
         assert np.all(A == expected)
 
         # Note: view is edited in-place
@@ -2596,16 +2616,18 @@ class TestND_Backends:
 
         # Expected: interleaved matrix structure
         # Rows 0,2,4,6 use C[0], rows 1,3,5,7 use C[1]
-        expected = np.array([
-            [1, 0, 2, 0, 0, 0, 0, 0],
-            [0, 5, 0, 6, 0, 0, 0, 0],
-            [3, 0, 4, 0, 0, 0, 0, 0],
-            [0, 7, 0, 8, 0, 0, 0, 0],
-            [0, 0, 0, 0, 1, 0, 2, 0],
-            [0, 0, 0, 0, 0, 5, 0, 6],
-            [0, 0, 0, 0, 3, 0, 4, 0],
-            [0, 0, 0, 0, 0, 7, 0, 8],
-        ])
+        expected = np.array(
+            [
+                [1, 0, 2, 0, 0, 0, 0, 0],
+                [0, 5, 0, 6, 0, 0, 0, 0],
+                [3, 0, 4, 0, 0, 0, 0, 0],
+                [0, 7, 0, 8, 0, 0, 0, 0],
+                [0, 0, 0, 0, 1, 0, 2, 0],
+                [0, 0, 0, 0, 0, 5, 0, 6],
+                [0, 0, 0, 0, 3, 0, 4, 0],
+                [0, 0, 0, 0, 0, 7, 0, 8],
+            ]
+        )
         assert np.all(A == expected)
 
         # Note: view is edited in-place
@@ -2668,29 +2690,34 @@ class TestParametrizedND_Backends:
         [[0   0   0   0   0   0   0   0],
          [0   0   0   0   0   0   0   1]]
         """
-        param_lin_op = linOpHelper((2,2,2), type="param", data=2)
-        variable_lin_op = linOpHelper((2,2,2), type="variable", data=1)
+        param_lin_op = linOpHelper((2, 2, 2), type="param", data=2)
+        variable_lin_op = linOpHelper((2, 2, 2), type="variable", data=1)
         var_view = param_backend.process_constraint(variable_lin_op, param_backend.get_empty_view())
         mul_elem_lin_op = linOpHelper(data=param_lin_op)
         param_var_view = param_backend.mul_elem(mul_elem_lin_op, var_view)
 
-        sum_entries_lin_op = linOpHelper(shape=(2,2,2), data=[(0,2), True], args=[variable_lin_op])
+        sum_entries_lin_op = linOpHelper(
+            shape=(2, 2, 2), data=[(0, 2), True], args=[variable_lin_op]
+        )
         out_view = param_backend.sum_entries(sum_entries_lin_op, param_var_view)
         out_repr = out_view.get_tensor_representation(0, 2)
 
         slice_idx_zero = out_repr.get_param_slice(0).toarray()[:, :-1]
-        expected_idx_zero = np.array([[1., 0., 0., 0., 0., 0., 0., 0.],
-                                    [0., 0., 0., 0., 0., 0., 0., 0.]])
+        expected_idx_zero = np.array(
+            [[1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]
+        )
         assert np.all(slice_idx_zero == expected_idx_zero)
 
         slice_idx_one = out_repr.get_param_slice(1).toarray()[:, :-1]
-        expected_idx_one = np.array([[0., 1., 0., 0., 0., 0., 0., 0.],
-                                    [0., 0., 0., 0., 0., 0., 0., 0.]])
+        expected_idx_one = np.array(
+            [[0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]
+        )
         assert np.all(slice_idx_one == expected_idx_one)
 
         slice_idx_seven = out_repr.get_param_slice(7).toarray()[:, :-1]
-        expected_idx_seven = np.array([[0., 0., 0., 0., 0., 0., 0., 0.],
-                                    [0., 0., 0., 0., 0., 0., 0., 1.]])
+        expected_idx_seven = np.array(
+            [[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]]
+        )
         assert np.all(slice_idx_seven == expected_idx_seven)
 
         # Note: view is edited in-place:
@@ -2782,58 +2809,66 @@ class TestParametrizedND_Backends:
 
         # Verify param_slice 0 (C[0,0]): contributes to result[b,0,c] from X[b,0,c]
         slice_idx_zero = out_repr.get_param_slice(0).toarray()[:, :-1]
-        expected_idx_zero = np.array([
-            [1, 0, 0, 0, 0, 0, 0, 0],
-            [0, 1, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 1, 0, 0, 0],
-            [0, 0, 0, 0, 0, 1, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-        ])
+        expected_idx_zero = np.array(
+            [
+                [1, 0, 0, 0, 0, 0, 0, 0],
+                [0, 1, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 1, 0, 0, 0],
+                [0, 0, 0, 0, 0, 1, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+            ]
+        )
         assert np.all(slice_idx_zero == expected_idx_zero)
 
         # Verify param_slice 1 (C[1,0]): contributes to result[b,1,c] from X[b,0,c]
         slice_idx_one = out_repr.get_param_slice(1).toarray()[:, :-1]
-        expected_idx_one = np.array([
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [1, 0, 0, 0, 0, 0, 0, 0],
-            [0, 1, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 1, 0, 0, 0],
-            [0, 0, 0, 0, 0, 1, 0, 0],
-        ])
+        expected_idx_one = np.array(
+            [
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [1, 0, 0, 0, 0, 0, 0, 0],
+                [0, 1, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 1, 0, 0, 0],
+                [0, 0, 0, 0, 0, 1, 0, 0],
+            ]
+        )
         assert np.all(slice_idx_one == expected_idx_one)
 
         # Verify param_slice 2 (C[0,1]): contributes to result[b,0,c] from X[b,1,c]
         slice_idx_two = out_repr.get_param_slice(2).toarray()[:, :-1]
-        expected_idx_two = np.array([
-            [0, 0, 1, 0, 0, 0, 0, 0],
-            [0, 0, 0, 1, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 1, 0],
-            [0, 0, 0, 0, 0, 0, 0, 1],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-        ])
+        expected_idx_two = np.array(
+            [
+                [0, 0, 1, 0, 0, 0, 0, 0],
+                [0, 0, 0, 1, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 1, 0],
+                [0, 0, 0, 0, 0, 0, 0, 1],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+            ]
+        )
         assert np.all(slice_idx_two == expected_idx_two)
 
         # Verify param_slice 3 (C[1,1]): contributes to result[b,1,c] from X[b,1,c]
         slice_idx_three = out_repr.get_param_slice(3).toarray()[:, :-1]
-        expected_idx_three = np.array([
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 1, 0, 0, 0, 0, 0],
-            [0, 0, 0, 1, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 1, 0],
-            [0, 0, 0, 0, 0, 0, 0, 1],
-        ])
+        expected_idx_three = np.array(
+            [
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 1, 0, 0, 0, 0, 0],
+                [0, 0, 0, 1, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 1, 0],
+                [0, 0, 0, 0, 0, 0, 0, 1],
+            ]
+        )
         assert np.all(slice_idx_three == expected_idx_three)
 
         # Note: view is edited in-place
@@ -2888,9 +2923,9 @@ class TestSciPyBackend:
         tensor = inner[3]
         assert sp.issparse(tensor), "Should be scipy sparse"
         assert tensor.shape == (16, 1), "Should be a 4*4x1 tensor"
-        assert (
-            tensor.reshape((size, size)) != sp.eye_array(size, format="csr")
-        ).nnz == 0, "Should be eye(4) when reshaping"
+        assert (tensor.reshape((size, size)) != sp.eye_array(size, format="csr")).nnz == 0, (
+            "Should be eye(4) when reshaping"
+        )
 
     def test_tensor_view_add_dicts(self, scipy_backend):
         view = scipy_backend.get_empty_view()
@@ -2909,12 +2944,15 @@ class TestSciPyBackend:
             view.add_dicts({"a": 1}, {"a": 2})
 
     @staticmethod
-    @pytest.mark.parametrize("shape,batch_size,n", [
-        ((2, 2), 1, 3),   # 2D case: I_3 ⊗ C
-        ((2, 2), 2, 3),   # ND case: I_3 ⊗ C ⊗ I_2
-        ((3, 2), 1, 4),   # 2D case with non-square matrix
-        ((3, 2), 3, 2),   # ND case with non-square matrix
-    ])
+    @pytest.mark.parametrize(
+        "shape,batch_size,n",
+        [
+            ((2, 2), 1, 3),  # 2D case: I_3 ⊗ C
+            ((2, 2), 2, 3),  # ND case: I_3 ⊗ C ⊗ I_2
+            ((3, 2), 1, 4),  # 2D case with non-square matrix
+            ((3, 2), 3, 2),  # ND case with non-square matrix
+        ],
+    )
     def test_expand_parametric_slices(shape, batch_size, n):
         """
         Test expand_parametric_slices which applies I_n ⊗ C ⊗ I_batch to each param slice.
@@ -2923,8 +2961,7 @@ class TestSciPyBackend:
         """
         rng = np.random.default_rng(42)
         p = 2  # number of parameter slices
-        matrices = [sp.random_array(shape, random_state=rng, density=0.5).tocsc()
-                    for _ in range(p)]
+        matrices = [sp.random_array(shape, random_state=rng, density=0.5).tocsc() for _ in range(p)]
         stacked = sp.vstack(matrices, format="csc")
         result = sp.vstack(list(_expand_parametric_slices_mul(stacked, p, batch_size, n)))
 
@@ -2933,12 +2970,15 @@ class TestSciPyBackend:
         assert (expected != result).nnz == 0
 
     @staticmethod
-    @pytest.mark.parametrize("shape,batch_size,m", [
-        ((2, 2), 1, 3),   # 2D case: C.T ⊗ I_m
-        ((2, 2), 2, 3),   # ND case: C.T ⊗ I_{batch*m}
-        ((3, 2), 1, 4),   # 2D case with non-square matrix
-        ((3, 2), 3, 2),   # ND case with non-square matrix
-    ])
+    @pytest.mark.parametrize(
+        "shape,batch_size,m",
+        [
+            ((2, 2), 1, 3),  # 2D case: C.T ⊗ I_m
+            ((2, 2), 2, 3),  # ND case: C.T ⊗ I_{batch*m}
+            ((3, 2), 1, 4),  # 2D case with non-square matrix
+            ((3, 2), 3, 2),  # ND case with non-square matrix
+        ],
+    )
     def test_expand_parametric_slices_rmul(shape, batch_size, m):
         """
         Test expand_parametric_slices_rmul which applies C.T ⊗ I_{batch*m} to each param slice.
@@ -2947,15 +2987,14 @@ class TestSciPyBackend:
         """
         rng = np.random.default_rng(42)
         p = 2  # number of parameter slices
-        matrices = [sp.random_array(shape, random_state=rng, density=0.5).tocsc()
-                    for _ in range(p)]
+        matrices = [sp.random_array(shape, random_state=rng, density=0.5).tocsc() for _ in range(p)]
         stacked = sp.vstack(matrices, format="csc")
         result = sp.vstack(list(_expand_parametric_slices_rmul(stacked, p, batch_size, m)))
 
         # Expected: apply C.T ⊗ I_{batch*m} to each slice, then vstack
-        expected = sp.vstack([
-            _apply_nd_kron_structure_rmul(mat, batch_size, m) for mat in matrices
-        ])
+        expected = sp.vstack(
+            [_apply_nd_kron_structure_rmul(mat, batch_size, m) for mat in matrices]
+        )
         assert (expected != result).nnz == 0
 
     @staticmethod
@@ -3014,7 +3053,9 @@ class TestCooBackend:
             row=np.array([0, 1, 2]),
             col=np.array([0, 1, 2]),
             param_idx=np.array([0, 0, 0]),
-            m=3, n=3, param_size=1
+            m=3,
+            n=3,
+            param_size=1,
         )
         negated = -tensor
         assert np.all(negated.data == np.array([-1.0, -2.0, -3.0]))
@@ -3028,14 +3069,18 @@ class TestCooBackend:
             row=np.array([0, 1]),
             col=np.array([0, 1]),
             param_idx=np.array([0, 0]),
-            m=2, n=2, param_size=1
+            m=2,
+            n=2,
+            param_size=1,
         )
         t2 = CooTensor(
             data=np.array([3.0, 4.0]),
             row=np.array([0, 1]),
             col=np.array([1, 0]),
             param_idx=np.array([0, 0]),
-            m=2, n=2, param_size=1
+            m=2,
+            n=2,
+            param_size=1,
         )
         result = t1 + t2
         assert result.nnz == 4
@@ -3053,7 +3098,9 @@ class TestCooBackend:
             row=np.array([0, 1, 2]),
             col=np.array([0, 1, 2]),
             param_idx=np.array([0, 0, 0]),
-            m=3, n=3, param_size=1
+            m=3,
+            n=3,
+            param_size=1,
         )
         # Select rows [2, 0]: new row 0 <- old row 2, new row 1 <- old row 0
         # Columns are preserved, so:
@@ -3087,24 +3134,28 @@ class TestCooBackend:
         assert isinstance(tensor, CooTensor)
         assert tensor.m == 4 and tensor.n == 1
         # Column vector in Fortran order: [1, 3, 2, 4]
-        expected = data.flatten(order='F').reshape(-1, 1)
+        expected = data.flatten(order="F").reshape(-1, 1)
         assert np.allclose(tensor.toarray(), expected)
 
     @staticmethod
-    @pytest.mark.parametrize("shape,reps", [
-        ((2, 2), 1),
-        ((2, 2), 3),
-        ((3, 2), 2),
-        ((2, 3), 4),
-    ])
+    @pytest.mark.parametrize(
+        "shape,reps",
+        [
+            ((2, 2), 1),
+            ((2, 2), 3),
+            ((3, 2), 2),
+            ((2, 3), 4),
+        ],
+    )
     def test_kron_eye_l(shape, reps):
         """Test _kron_eye_l against scipy.sparse.kron(A, I)."""
         rng = np.random.default_rng(42)
         param_size = 2
 
         # Create random sparse matrices for each param slice
-        matrices = [sp.random_array(shape, random_state=rng, density=0.5)
-                    for _ in range(param_size)]
+        matrices = [
+            sp.random_array(shape, random_state=rng, density=0.5) for _ in range(param_size)
+        ]
 
         # Build CooTensor from stacked sparse
         stacked = sp.vstack(matrices)
@@ -3118,19 +3169,23 @@ class TestCooBackend:
         assert (expected != result.to_stacked_sparse()).nnz == 0
 
     @staticmethod
-    @pytest.mark.parametrize("shape,reps", [
-        ((2, 2), 1),
-        ((2, 2), 3),
-        ((3, 2), 2),
-        ((2, 3), 4),
-    ])
+    @pytest.mark.parametrize(
+        "shape,reps",
+        [
+            ((2, 2), 1),
+            ((2, 2), 3),
+            ((3, 2), 2),
+            ((2, 3), 4),
+        ],
+    )
     def test_kron_eye_r(shape, reps):
         """Test _kron_eye_r against scipy.sparse.kron(I, A)."""
         rng = np.random.default_rng(42)
         param_size = 2
 
-        matrices = [sp.random_array(shape, random_state=rng, density=0.5)
-                    for _ in range(param_size)]
+        matrices = [
+            sp.random_array(shape, random_state=rng, density=0.5) for _ in range(param_size)
+        ]
 
         stacked = sp.vstack(matrices)
         tensor = CooTensor.from_stacked_sparse(stacked, param_size)
@@ -3142,21 +3197,25 @@ class TestCooBackend:
         assert (expected != result.to_stacked_sparse()).nnz == 0
 
     @staticmethod
-    @pytest.mark.parametrize("shape,batch_size,n", [
-        ((2, 2), 1, 1),   # No expansion
-        ((2, 2), 1, 3),   # 2D case: I_3 ⊗ C
-        ((2, 2), 2, 1),   # Only batch: C ⊗ I_2
-        ((2, 2), 2, 3),   # ND case: I_3 ⊗ C ⊗ I_2
-        ((3, 2), 1, 4),   # 2D non-square
-        ((3, 2), 3, 2),   # ND non-square
-    ])
+    @pytest.mark.parametrize(
+        "shape,batch_size,n",
+        [
+            ((2, 2), 1, 1),  # No expansion
+            ((2, 2), 1, 3),  # 2D case: I_3 ⊗ C
+            ((2, 2), 2, 1),  # Only batch: C ⊗ I_2
+            ((2, 2), 2, 3),  # ND case: I_3 ⊗ C ⊗ I_2
+            ((3, 2), 1, 4),  # 2D non-square
+            ((3, 2), 3, 2),  # ND non-square
+        ],
+    )
     def test_kron_nd_structure_mul(shape, batch_size, n):
         """Test _kron_nd_structure_mul against scipy-based approach."""
         rng = np.random.default_rng(42)
         param_size = 2
 
-        matrices = [sp.random_array(shape, random_state=rng, density=0.5)
-                    for _ in range(param_size)]
+        matrices = [
+            sp.random_array(shape, random_state=rng, density=0.5) for _ in range(param_size)
+        ]
 
         # Use CSR format because _expand_parametric_slices_mul slices the matrix,
         # and COO arrays don't support __getitem__ slicing.
@@ -3167,19 +3226,22 @@ class TestCooBackend:
         result = _kron_nd_structure_mul(tensor, batch_size, n)
 
         # Reference: scipy-based implementation
-        expected = sp.vstack(list(
-            _expand_parametric_slices_mul(stacked, param_size, batch_size, n)
-        ))
+        expected = sp.vstack(
+            list(_expand_parametric_slices_mul(stacked, param_size, batch_size, n))
+        )
 
         assert result.to_stacked_sparse().shape == expected.shape
         assert (expected != result.to_stacked_sparse()).nnz == 0
 
     @staticmethod
-    @pytest.mark.parametrize("const_shape,var_shape", [
-        ((2, 3, 4), (2, 4, 5)),     # B=2, m=3, k=4, n=5
-        ((3, 2, 2), (3, 2, 3)),     # B=3, m=2, k=2, n=3
-        ((2, 2, 3, 4), (2, 2, 4, 2)),  # B=4, m=3, k=4, n=2
-    ])
+    @pytest.mark.parametrize(
+        "const_shape,var_shape",
+        [
+            ((2, 3, 4), (2, 4, 5)),  # B=2, m=3, k=4, n=5
+            ((3, 2, 2), (3, 2, 3)),  # B=3, m=2, k=2, n=3
+            ((2, 2, 3, 4), (2, 2, 4, 2)),  # B=4, m=3, k=4, n=2
+        ],
+    )
     def test_build_interleaved_mul(const_shape, var_shape):
         """Test _build_interleaved_mul against scipy-based _build_interleaved_matrix_mul."""
         rng = np.random.default_rng(42)
@@ -3195,21 +3257,25 @@ class TestCooBackend:
         assert np.allclose(result.toarray(), expected.toarray())
 
     @staticmethod
-    @pytest.mark.parametrize("shape, batch_size, m", [
-        ((2, 2), 1, 1),   # 2D square, no batch
-        ((2, 2), 1, 3),   # 2D square, m > 1
-        ((2, 2), 2, 1),   # 2D square, batch > 1
-        ((2, 2), 2, 3),   # 2D square, both > 1
-        ((3, 2), 1, 4),   # 2D non-square
-        ((3, 2), 3, 2),   # ND non-square
-    ])
+    @pytest.mark.parametrize(
+        "shape, batch_size, m",
+        [
+            ((2, 2), 1, 1),  # 2D square, no batch
+            ((2, 2), 1, 3),  # 2D square, m > 1
+            ((2, 2), 2, 1),  # 2D square, batch > 1
+            ((2, 2), 2, 3),  # 2D square, both > 1
+            ((3, 2), 1, 4),  # 2D non-square
+            ((3, 2), 3, 2),  # ND non-square
+        ],
+    )
     def test_kron_nd_structure_rmul(shape, batch_size, m):
         """Test _kron_nd_structure_rmul against scipy-based approach."""
         rng = np.random.default_rng(42)
         param_size = 2
 
-        matrices = [sp.random_array(shape, random_state=rng, density=0.5)
-                    for _ in range(param_size)]
+        matrices = [
+            sp.random_array(shape, random_state=rng, density=0.5) for _ in range(param_size)
+        ]
 
         # Use CSR format for slicing
         stacked = sp.vstack(matrices, format="csr")
@@ -3219,19 +3285,22 @@ class TestCooBackend:
         result = _kron_nd_structure_rmul(tensor, batch_size, m)
 
         # Reference: scipy-based implementation
-        expected = sp.vstack(list(
-            _expand_parametric_slices_rmul(stacked, param_size, batch_size, m)
-        ))
+        expected = sp.vstack(
+            list(_expand_parametric_slices_rmul(stacked, param_size, batch_size, m))
+        )
 
         assert result.to_stacked_sparse().shape == expected.shape
         assert (expected != result.to_stacked_sparse()).nnz == 0
 
     @staticmethod
-    @pytest.mark.parametrize("var_shape, const_shape", [
-        ((2, 3, 4), (2, 4, 5)),     # B=2, m=3, k=4, n=5
-        ((3, 2, 2), (3, 2, 3)),     # B=3, m=2, k=2, n=3
-        ((2, 2, 3, 4), (2, 2, 4, 2)),  # B=4, m=3, k=4, n=2
-    ])
+    @pytest.mark.parametrize(
+        "var_shape, const_shape",
+        [
+            ((2, 3, 4), (2, 4, 5)),  # B=2, m=3, k=4, n=5
+            ((3, 2, 2), (3, 2, 3)),  # B=3, m=2, k=2, n=3
+            ((2, 2, 3, 4), (2, 2, 4, 2)),  # B=4, m=3, k=4, n=2
+        ],
+    )
     def test_build_interleaved_rmul(var_shape, const_shape):
         """Test _build_interleaved_rmul against scipy-based _build_interleaved_matrix_rmul."""
         rng = np.random.default_rng(42)
@@ -3273,7 +3342,9 @@ class TestCooBackend:
             row=np.array([0, 1, 2, 3]),
             col=np.array([0, 0, 0, 0]),
             param_idx=np.array([0, 0, 1, 1]),  # param_idx 0 and 1 appear twice
-            m=4, n=1, param_size=2
+            m=4,
+            n=1,
+            param_size=2,
         )
 
         # Reshape from column (4, 1) to (2, 2)
@@ -3326,14 +3397,12 @@ class TestCooBackend:
             param_to_col=param_to_col,
             param_size_plus_one=param_size + 1,
             var_length=var_length,
-            id_to_col=id_to_col
+            id_to_col=id_to_col,
         )
 
         empty_view = backend.get_empty_view()
         lhs_data, is_param_free = backend.get_constant_data(
-            const_linop,
-            empty_view,
-            target_shape=(m, k)
+            const_linop, empty_view, target_shape=(m, k)
         )
 
         assert not is_param_free, "Parameter expression should not be param_free"
@@ -3345,8 +3414,76 @@ class TestCooBackend:
             assert tensor.nnz == m * k, f"Expected nnz={m * k}, got {tensor.nnz}"
             # Each param_idx should appear exactly once (no broadcast duplication)
             unique_params = np.unique(tensor.param_idx)
-            assert len(unique_params) == param_to_size[param_id], \
+            assert len(unique_params) == param_to_size[param_id], (
                 f"Expected {param_to_size[param_id]} unique param_idx, got {len(unique_params)}"
+            )
+
+    def test_coo_mul_elem_broadcast_both_constant(self):
+        """Regression test for issue #3257: coo_mul_elem broadcast dimensions.
+
+        When both operands are constant (param_size == 1) and shapes differ
+        (e.g. (T, 1) * (T, T)), scipy's .multiply() broadcasts the result.
+        The output CooTensor must use the broadcasted shape, not lhs shape.
+        """
+        T = 3
+        # lhs: (T, 1) constant tensor with ones in column 0
+        lhs = CooTensor(
+            data=np.ones(T, dtype=np.float64),
+            row=np.arange(T),
+            col=np.zeros(T, dtype=np.intp),
+            param_idx=np.zeros(T, dtype=np.int64),
+            m=T,
+            n=1,
+            param_size=1,
+        )
+        # rhs: (T, T) identity constant tensor
+        rows, cols = np.nonzero(np.eye(T))
+        rhs = CooTensor(
+            data=np.ones(T, dtype=np.float64),
+            row=rows.astype(np.intp),
+            col=cols.astype(np.intp),
+            param_idx=np.zeros(T, dtype=np.int64),
+            m=T,
+            n=T,
+            param_size=1,
+        )
+        result = coo_mul_elem(lhs, rhs)
+        # Broadcasted result should be (T, T), not (T, 1)
+        assert result.m == T, f"Expected m={T}, got {result.m}"
+        assert result.n == T, f"Expected n={T}, got {result.n}"
+        # The result should be the identity (ones column * identity = identity)
+        dense = result.toarray()
+        np.testing.assert_allclose(dense, np.eye(T))
+
+
+def test_issue_3257_coo_multiply_scalar_param_broadcast():
+    """Regression test for issue #3257: COO backend ValueError on broadcast.
+
+    cp.sum(cp.multiply(scalar_param, matrix_var), axis=1) should work
+    when the COO backend is selected (large total param size).
+    """
+    T = 720  # Large enough to trigger COO backend (param_size >= 1000)
+    p1 = cp.Parameter((1, T), nonneg=True, name="p1")
+    p2 = cp.Parameter((1, T), nonneg=True, name="p2")
+    mc = cp.Parameter(nonneg=True, name="mc", value=40.0)
+
+    np.random.seed(42)
+    p1.value = np.random.rand(1, T)
+    p2.value = np.random.rand(1, T)
+
+    x = cp.Variable((1, T), nonneg=True, name="x")
+    constraints = [x <= p1 + p2]
+    obj = cp.Minimize(cp.sum(cp.multiply(mc, x), axis=1))
+    prob = cp.Problem(obj, constraints)
+
+    # Verify COO backend would be selected
+    param_size = sum(p.size for p in prob.parameters())
+    assert param_size >= 1000, f"param_size={param_size}, need >= 1000 for COO"
+
+    # This should not raise ValueError
+    prob.solve(solver=cp.CLARABEL)
+    assert prob.status == cp.OPTIMAL
+    np.testing.assert_allclose(prob.value, 0.0, atol=1e-6)
 
 
 class TestTransformedParameterReshape:
@@ -3474,7 +3611,8 @@ class TestTransformedParameterReshape:
         for i in range(1, N):
             constraints.append(
                 inv_S_x @ (x[i] - c_x)
-                == inv_S_x @ (
+                == inv_S_x
+                @ (
                     A_d[i - 1] @ dx[i - 1]
                     + B_d[i - 1] @ du[i - 1]
                     + C_d[i - 1] @ du[i]
@@ -3484,9 +3622,7 @@ class TestTransformedParameterReshape:
                 + nu[i - 1]
             )
 
-        objective = cp.Minimize(
-            sum(cp.sum_squares(cp.hstack((dx[i], du[i]))) for i in range(N))
-        )
+        objective = cp.Minimize(sum(cp.sum_squares(cp.hstack((dx[i], du[i]))) for i in range(N)))
         prob = cp.Problem(objective, constraints)
 
         # The original issue crashed here with IndexError.
